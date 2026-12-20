@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import handler from './api/chat.js';
+import directorHandler from './api/director.js';
 
 const app = express();
 const indexFile = fileURLToPath(new URL('./index.html', import.meta.url));
@@ -21,8 +22,13 @@ app.get('/api/health', (_req, res) => {
 // Pass bounded raw JSON to it so CORS headers also accompany parsing errors.
 app.all('/api/chat', express.text({ type: 'application/json', limit: 40000 }),
   (req, res, next) => Promise.resolve(handler(req, res)).catch(next));
+app.all('/api/director', express.text({ type: 'application/json', limit: 2048 }),
+  (req, res, next) => Promise.resolve(directorHandler(req, res)).catch(next));
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
-// Serve only the HTML file, never expose the repository root or .env.
+// Explicit public-page allowlist; never expose the repository root or .env.
+for (const page of ['manifesto', 'director']) {
+  app.get(`/${page}.html`, (_req, res) => res.sendFile(fileURLToPath(new URL(`./${page}.html`, import.meta.url))));
+}
 app.get('/', (_req, res) => res.sendFile(indexFile));
 app.use((_req, res) => res.status(404).send('Not found.'));
 app.use((error, req, res, next) => {
